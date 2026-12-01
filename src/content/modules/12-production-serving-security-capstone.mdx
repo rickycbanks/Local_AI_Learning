@@ -1,0 +1,84 @@
+---
+title: Local Serving, Security, Privacy & Capstone Lab
+description: Harden a team-shared local AI gateway with TLS, authentication, egress isolation, MCP sandboxing, and Prometheus observability.
+level: Advanced
+estimated_minutes: 25
+competencies:
+  - security-ops
+  - inference-engines
+  - hardware
+practice:
+  - capstone
+  - sandbox
+  - quiz
+practice_focus:
+  - Harden network binding, TLS, API auth, and outbound egress for local inference servers.
+  - Sandbox MCP agents against prompt injection and monitor KV-cache/latency metrics.
+outcomes:
+  - Architect an end-to-end team-shared local AI service on multi-GPU or workstation hardware.
+  - Apply least-privilege sandboxing to local coding and data-analysis agents.
+  - Monitor KV-cache saturation, queue depth, TTFT, and ITL with Prometheus metrics.
+---
+
+# Module 12: Serving, Security &amp; Capstone Lab
+
+Running a model on `localhost` for yourself is easy. Operating a shared local AI endpoint—or giving a local agent access to your codebase and shell—introduces real **security, privacy, and reliability** responsibilities.
+
+## Hardening the Inference Server
+
+- **Never expose raw engine ports on `0.0.0.0` without auth:** Bind `llama-server`, `vLLM`, or `Ollama` to `127.0.0.1` or a private container network, and terminate TLS + API key auth at a reverse proxy (Caddy, Nginx, or LiteLLM proxy).
+- **Block outbound egress:** Inference containers do not need internet access once weights are verified and cached locally. Blocking egress prevents compromised plugins or weights from exfiltrating prompts.
+- **Verify weight provenance:** Stick to Safetensors/GGUF, pin Hugging Face commit SHAs, and verify SHA256 checksums.
+
+## Sandboxing Local Agents &amp; MCP Tools
+
+When your local model reads untrusted repos, issues, or web pages, **indirect prompt injection** can try to hijack tool calls:
+- Scope filesystem MCP servers strictly to the active workspace (never `~/` or `/`).
+- Keep `.env`, SSH keys, and cloud credentials outside agent-readable paths.
+- Require explicit human confirmation for shell execution, git pushes, or destructive writes.
+
+## Production Observability (`/metrics`)
+
+Both `vLLM` and `SGLang` (and `llama-server --metrics`) expose Prometheus endpoints. Watch four signals first:
+1. **KV-cache utilization %:** Approaching 100% triggers request queuing and preemption.
+2. **Running vs. Waiting request queue depth:** Shows when concurrency outstrips GPU memory.
+3. **TTFT (p50 / p95):** Catches prefill saturation or missed prefix caches.
+4. **ITL / TPOT (p50 / p95):** Catches bandwidth contention, thermal throttling, or accidental CPU spill.
+
+## Capstone Simulation
+
+<ScenarioSimulator drillId="capstone-local-deployment" />
+
+## Open-Ended Practice Sandbox
+
+<PracticeSandbox />
+
+<Quiz
+  quizId="quiz-security-ops"
+  title="Serving, Security & Ops Check"
+  competencies={["security-ops", "inference-engines"]}
+  questions={[
+    {
+      question: "Why should a local inference container have outbound internet egress blocked in production?",
+      options: [
+        "Blocking egress doubles token generation speed.",
+        "Once weights are cached locally, the engine needs no internet access, and blocking egress prevents data exfiltration.",
+        "vLLM crashes if DNS is reachable.",
+        "Prometheus metrics require no network."
+      ],
+      correctAnswer: 1,
+      explanation: "Removing outbound network access from the inference runtime contains supply-chain and exfiltration risks."
+    },
+    {
+      question: "Which Prometheus metric best explains why concurrent users suddenly experience request queuing and stalled streaming?",
+      options: [
+        "Disk inode count.",
+        "KV-cache utilization % and waiting request queue depth.",
+        "Total number of tokenizer vocabulary entries.",
+        "BIOS fan RPM only."
+      ],
+      correctAnswer: 1,
+      explanation: "When KV cache nears 100%, continuous-batching schedulers pause or preempt requests, spiking queue depth and latency."
+    }
+  ]}
+/>

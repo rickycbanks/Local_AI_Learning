@@ -1,0 +1,85 @@
+---
+title: Open-Weight Landscape & Licensing
+description: Map the 2025–2026 open-weight model families, understand what "open-weight" really guarantees, and choose models safely for local deployment.
+level: Core
+estimated_minutes: 18
+competencies:
+  - open-weights
+  - hardware
+practice:
+  - decision-drill
+  - quiz
+practice_focus:
+  - Distinguish open-weight licenses (Apache 2.0, MIT, Meta Llama Community, Gemma) before adopting a model.
+  - Match major model families (Qwen, DeepSeek, Llama, Gemma, Mistral, gpt-oss) to local hardware tiers.
+outcomes:
+  - Explain the difference between open-weight and open-source training pipelines.
+  - Select an appropriate model family for coding, reasoning, or laptop-friendly deployment.
+  - Verify safe tensor formats (Safetensors/GGUF) and avoid supply-chain traps.
+---
+
+# Module 1: The Open-Weight Landscape
+
+Open-weight models have closed much of the gap with proprietary cloud APIs across coding, reasoning, and multimodal tasks. Yet downloading the wrong model family—or overlooking its license and weight format—can stall a project before you write a single prompt.
+
+## "Open-weight" is not a single license
+
+When a lab releases weights on Hugging Face, it usually provides **open weights** (downloadable parameters) rather than full open-source training recipes and datasets. Always inspect the license before deploying internally or commercially:
+
+| Model Family | Typical Strengths | License Pattern | Local Sweet Spot |
+| :--- | :--- | :--- | :--- |
+| **Qwen (Qwen3 / Coder)** | All-around reasoning, coding, multilingual | Mostly Apache 2.0 | 8B–32B dense &amp; 30B-A3B MoE |
+| **DeepSeek (R1 / V-series)** | Deep math, logic, code reasoning | MIT / permissive variants | Distilled 8B–32B locally; full MoE on servers |
+| **Llama (3.x / 4)** | Broadest tooling, fine-tuning, community ecosystem | Meta Community License (user caps apply) | 8B–70B across Ollama, vLLM, llama.cpp |
+| **Gemma (3 / 4)** | Lean footprint, native vision, long context | Google Gemma Terms | 4B–27B on laptops &amp; 16GB–24GB GPUs |
+| **Mistral / Devstral** | Fast, punchy, software-engineering focus | Apache 2.0 / Research tiers | 24B-class on single 24GB GPUs |
+| **gpt-oss** | Open-weight reasoning traces for private infra | Apache 2.0 | `20b` on consumer rigs; `120b` MoE on workstations |
+
+## Supply-chain &amp; weight-format hygiene
+
+Before running `pull` or `download`, check two things:
+
+1. **Prefer Safetensors or GGUF.** Legacy PyTorch `.bin`/`.pt` checkpoints use Python `pickle`, which can execute arbitrary code on load. Safetensors and GGUF are data-only formats.
+2. **Watch `trust_remote_code=True`.** Only enable custom model code in Python runtimes if you have pinned a commit hash and audited the modeling file. Standard architectures (Llama, Qwen2/3, Gemma, Mistral) run natively in `llama.cpp`, `vLLM`, `SGLang`, and `MLX` without custom code.
+
+## Matching model size to your real hardware
+
+Do not chase 70B+ or 400B+ models if your workstation only has 16GB–24GB VRAM. A well-quantized 14B–32B modern model running 100% in VRAM at 45+ tok/s beats a 70B model spilling onto CPU RAM at 3 tok/s every day of the week.
+
+<DecisionDrill drillId="model-family-selection" />
+
+## Quick rubric: Explaining model selection
+
+- **Weak:** "I just grabbed the #1 model on a leaderboard."
+- **Acceptable:** "I picked a 27B model because it fits my 24GB GPU."
+- **Strong:** "I verified Apache 2.0 licensing, selected a Safetensors/GGUF distribution of a 27B–32B coding model at 4-bit, and left ~5GB VRAM headroom for a 32K KV cache."
+
+<Quiz
+  quizId="quiz-landscape"
+  title="Open-Weight Landscape Check"
+  competencies={["open-weights", "hardware"]}
+  questions={[
+    {
+      question: "Why should you prefer Safetensors or GGUF over legacy .bin PyTorch checkpoints?",
+      options: [
+        "Safetensors and GGUF automatically double token generation speed.",
+        "Legacy .bin checkpoints rely on Python pickle, which can execute arbitrary code when loaded.",
+        "GGUF files do not require a tokenizer.",
+        "Safetensors files are always pre-quantized to 4-bit."
+      ],
+      correctAnswer: 1,
+      explanation: "Pickle deserialization can run arbitrary Python code; Safetensors and GGUF store tensor data safely without executing code."
+    },
+    {
+      question: "What is the main risk of choosing a model solely from a public leaderboard rank?",
+      options: [
+        "Leaderboard models cannot run in llama.cpp.",
+        "You may overlook restrictive licenses, VRAM/KV-cache fit, or latency requirements.",
+        "Leaderboard scores only test image generation.",
+        "Open-weight models are never listed on leaderboards."
+      ],
+      correctAnswer: 1,
+      explanation: "A top-ranked 400B model is useless on a 24GB GPU if you need interactive speed or permissive commercial terms."
+    }
+  ]}
+/>

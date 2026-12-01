@@ -1,0 +1,80 @@
+---
+title: Fine-Tuning & Post-Training — LoRA, QLoRA, DPO & GRPO
+description: Know when to fine-tune vs. use RAG, how QLoRA fits 14B–32B tuning onto a single 24GB GPU, and how DPO and GRPO shape model behavior.
+level: Advanced
+estimated_minutes: 24
+competencies:
+  - fine-tuning
+  - rag-retrieval
+practice:
+  - decision-drill
+  - command-drill
+  - quiz
+practice_focus:
+  - Separate knowledge injection (RAG) from behavioral/format specialization (fine-tuning).
+  - Serve and swap LoRA adapters cleanly on top of quantized base weights.
+outcomes:
+  - Explain how LoRA and 4-bit QLoRA reduce fine-tuning VRAM requirements by orders of magnitude.
+  - Distinguish SFT, DPO (preference pairs), and GRPO (verifiable reward RL).
+  - Avoid common fine-tuning pitfalls like data contamination and catastrophic forgetting.
+---
+
+# Module 10: Fine-Tuning &amp; Post-Training Locally
+
+Before launching a training run, ask the most important question in local AI:
+**Are you trying to teach the model *new mutable facts*, or *a new behavior / format*?**
+
+- **Mutable facts, private docs, access-controlled data → Use RAG + Tools.**
+- **Consistent domain DSL, strict tone, classification routing, or verifiable reasoning → Use Fine-Tuning.**
+
+## LoRA &amp; QLoRA on Consumer Hardware
+
+Full fine-tuning updates every weight and stores optimizer states in FP32/BF16, requiring 4x–8x the model's weight size in VRAM. **LoRA (Low-Rank Adaptation)** freezes the base model and trains tiny adapter matrices (~1% of parameters).
+
+**QLoRA** goes one step further: it loads the frozen base model in **4-bit NF4** while training BF16 LoRA adapters—allowing tools like **Unsloth**, **Axolotl**, or **MLX (`mlx-lm`)** to fine-tune 14B–32B models on a single 24GB GPU or 32GB+ Mac.
+
+## Post-Training Flavors: SFT vs. DPO vs. GRPO
+
+| Stage | What You Provide | Best For |
+| :--- | :--- | :--- |
+| **SFT (Supervised Fine-Tuning)** | Clean `(input, ideal_output)` pairs | Teaching new formats, DSLs, domain tone, tool schemas |
+| **DPO (Direct Preference Optimization)** | `(prompt, chosen, rejected)` pairs | Suppressing unwanted verbosity, style drift, or bad refusals |
+| **GRPO (Group Relative Policy Optimization)** | Prompts + automated verifier/unit tests | Sharpening math, code, SQL, and verifiable tool execution without a critic model |
+
+## Serving Adapters Without Duplicating Models
+
+Once trained, you can either **merge** the LoRA into the base weights (then export/quantize to GGUF or FP8) or attach the small `.gguf` / Safetensors adapter dynamically at runtime (`--lora` in `llama-server` or `--enable-lora` in `vLLM`).
+
+<DecisionDrill drillId="finetune-vs-rag" />
+
+<CommandChallenge drillId="cmd-lora-workflow" />
+
+<Quiz
+  quizId="quiz-finetuning"
+  title="Fine-Tuning & Post-Training Check"
+  competencies={["fine-tuning", "rag-retrieval"]}
+  questions={[
+    {
+      question: "When is QLoRA SFT the wrong solution compared to RAG?",
+      options: [
+        "When you need a compact 8B model to follow a specialized internal query syntax.",
+        "When you need answers grounded in daily-changing tickets or permission-controlled documents.",
+        "When you want to reduce few-shot prompt token overhead.",
+        "When you have 1,500 clean domain input/output examples."
+      ],
+      correctAnswer: 1,
+      explanation: "Fine-tuning cannot keep up with rapidly changing facts or enforce per-user document ACLs; RAG handles live knowledge."
+    },
+    {
+      question: "What makes GRPO attractive for local post-training on coding or math tasks?",
+      options: [
+        "It requires zero prompts.",
+        "It scores sampled completions against verifiable rewards (like unit tests) without needing a separate critic/value network.",
+        "It only works on 1-bit models.",
+        "It skips tokenization."
+      ],
+      correctAnswer: 1,
+      explanation: "Dropping the separate value network cuts RL memory overhead significantly while optimizing directly against verifiable pass/fail signals."
+    }
+  ]}
+/>

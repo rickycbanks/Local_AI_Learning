@@ -1,0 +1,82 @@
+---
+title: Modern LLM Architectures — Dense, MoE & Attention
+description: Understand how Dense vs. Mixture-of-Experts (MoE) models, GQA, MLA, and RoPE/YaRN affect your local VRAM and speed.
+level: Core
+estimated_minutes: 20
+competencies:
+  - architectures
+  - context-kv
+practice:
+  - decision-drill
+  - quiz
+practice_focus:
+  - Separate total parameters (memory capacity) from active parameters (per-token compute and bandwidth).
+  - Recognize how GQA and MLA shrink KV-cache growth at long context windows.
+outcomes:
+  - Predict why a 30B-A3B MoE decodes much faster than a 32B dense model.
+  - Explain why GQA and MLA are critical for running 32K–128K contexts locally.
+  - Identify when RoPE scaling (YaRN) is needed for extended context windows.
+---
+
+# Module 2: Architectures That Shape Local Performance
+
+Two models can both say "30B" in their filename and behave completely differently on your machine. Understanding three architectural concepts—**Dense vs. MoE**, **Attention variants (MHA/GQA/MLA)**, and **Positional Encoding (RoPE/YaRN)**—explains 90% of local performance surprises.
+
+## Dense vs. Mixture-of-Experts (MoE)
+
+In a **Dense** model (like Qwen3-27B or Llama-3.3-70B), every single parameter participates in computing every generated token.
+
+In a **Mixture-of-Experts (MoE)** model (like `Qwen3-30B-A3B` or `gpt-oss-120b`), each MLP layer is split into many smaller "expert" networks, and a router activates only a few experts (for example, 3B–12B active parameters) per token.
+
+| Property | Dense (e.g., 32B) | Sparse MoE (e.g., 30B-A3B) |
+| :--- | :--- | :--- |
+| **Memory footprint** | Determined by **32B** total params | Determined by **30B** total params (all experts must sit in memory) |
+| **Bandwidth read per token** | Reads all **32B** weights | Reads only **~3B** active weights |
+| **Decode speed (tok/s)** | Slower (memory-bandwidth bound on 32B) | Dramatically faster (behaves like a ~3B–4B model) |
+| **CPU offload tolerance** | Poor (every layer stalls on PCIe/RAM) | Much better (only active experts are fetched) |
+
+> **Key rule:** Total parameters determine *if the model fits*; active parameters determine *how fast it streams*.
+
+## Why Attention Design Dictates Long Context
+
+Every transformer caches **Keys (K)** and **Values (V)** for past tokens so it doesn't recompute them on every step. That **KV cache** grows with context length:
+
+- **MHA (Multi-Head Attention):** Every query head has its own K and V head. Huge KV cache—rarely used in modern open-weight models.
+- **GQA (Grouped-Query Attention):** Multiple query heads share a smaller set of K/V heads (e.g., 8 KV heads for 32–64 query heads). Cuts KV memory by 4x–8x.
+- **MLA (Multi-head Latent Attention):** Compresses K and V into a tiny low-rank latent vector (pioneered in DeepSeek V2/V3/R1). Cuts KV footprint even further while keeping strong recall.
+
+## RoPE and Context Extension (YaRN)
+
+Modern open-weight models encode token positions using **RoPE (Rotary Position Embeddings)**. A model pretrained at 8K or 32K tokens cannot magically handle 128K just by passing `-c 131072`—without **YaRN** or proper RoPE base-frequency scaling (`rope_freq_base`), attention scores collapse into gibberish past the trained window. Always verify the model's native context length in `config.json` or its GGUF metadata.
+
+<DecisionDrill drillId="dense-vs-moe" />
+
+<Quiz
+  quizId="quiz-architectures"
+  title="Architectures Knowledge Check"
+  competencies={["architectures", "context-kv"]}
+  questions={[
+    {
+      question: "A Qwen3-30B-A3B MoE model activates 3.3B parameters per token. How much RAM/VRAM do its weights still require?",
+      options: [
+        "Only enough for 3.3B parameters (~2GB at 4-bit).",
+        "Enough for all 30B total parameters, because the router can select any expert on the next token.",
+        "Zero VRAM if FlashAttention is enabled.",
+        "Double 30B because MoE duplicates weights."
+      ],
+      correctAnswer: 1,
+      explanation: "All expert weights must remain resident in memory; active parameters govern compute and memory bandwidth read per token, not total storage."
+    },
+    {
+      question: "How do GQA and MLA help local LLM users directly?",
+      options: [
+        "They remove the need for quantization.",
+        "They drastically reduce KV-cache memory per token, allowing longer contexts on consumer GPUs.",
+        "They convert GGUF files into Safetensors.",
+        "They eliminate prompt prefill latency completely."
+      ],
+      correctAnswer: 1,
+      explanation: "Sharing KV heads (GQA) or compressing KV into latent vectors (MLA) shrinks the KV cache so 32K–128K contexts fit in limited VRAM."
+    }
+  ]}
+/>

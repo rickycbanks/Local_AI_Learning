@@ -1,0 +1,79 @@
+---
+title: Quantization Deep Dive — GGUF, FP8, AWQ, EXL2 & KV Quant
+description: Understand how quantization shrinks models, why imatrix calibration matters, and which format fits each inference engine.
+level: Core
+estimated_minutes: 22
+competencies:
+  - quantization
+  - hardware
+practice:
+  - decision-drill
+  - command-drill
+  - quiz
+practice_focus:
+  - Choose bit-widths (FP8, Q5_K_M, Q4_K_M, IQ4_XS) without crippling coding or tool accuracy.
+  - Match weight formats (GGUF vs Safetensors FP8/AWQ vs EXL2) to the right serving engine.
+outcomes:
+  - Explain how importance matrices (imatrix) protect sensitive weights at 3–4 bits.
+  - Pick the right quantization format for llama.cpp, vLLM/SGLang, or ExLlamaV2.
+  - Understand when KV-cache quantization (Q8_0 / Q4_0) is safe to enable.
+---
+
+# Module 4: Quantization Without Silent Degradation
+
+Quantization reduces each model parameter from 16 bits (`BF16`/`FP16`, ~2 bytes/param) down to 8 bits, 4 bits, or even 3 bits. Done well, a 4-bit model retains ~98–99% of its capability while fitting in a quarter of the VRAM and streaming nearly 4x faster. Done poorly, it introduces subtle syntax errors, broken tool calls, and repetition loops.
+
+## The Modern Format Map
+
+| Format | Best Engines | Key Strength | Watch Out For |
+| :--- | :--- | :--- | :--- |
+| **GGUF** (`Q4_K_M`, `Q5_K_M`, `IQ4_XS`, `Q8_0`) | `llama.cpp`, `Ollama`, `LM Studio` | Universal: CPU, Apple Silicon, NVIDIA/AMD, mixed offload | Check for `--imatrix` calibration on 4-bit and below |
+| **FP8** (`E4M3`) | `vLLM`, `SGLang`, `TensorRT-LLM` | Native hardware tensor-core acceleration on Ada/Hopper/Blackwell | Requires compute capability 8.9+ (Ada/Hopper+) for native speed |
+| **AWQ / GPTQ** (4-bit) | `vLLM`, `SGLang` | Activation-aware protection for high-throughput GPU serving | GPU-only; cannot offload to CPU RAM |
+| **EXL2** (`3.75bpw`–`5.0bpw`) | `ExLlamaV2` / `TabbyAPI` | Fine-grained fractional bpw to pack exact VRAM limits | NVIDIA/AMD GPU-only; smaller ecosystem than GGUF/vLLM |
+
+## Understanding GGUF Naming (`Q4_K_M` vs `IQ4_XS`)
+
+- **Q8_0 (~8.5 bpw):** Virtually lossless reference quant. Use when you have ample VRAM.
+- **Q5_K_M (~5.7 bpw):** Excellent coding &amp; reasoning retention if 4-bit feels borderline.
+- **Q4_K_M (~4.85 bpw):** The default daily-driver sweet spot for 14B–70B models.
+- **IQ4_XS (~4.25 bpw):** Importance-quantized 4-bit using lookup tables; great size-to-quality when calibrated with an **imatrix**.
+- **Below 3.5 bits (`Q2_K` / `IQ2`):** Avoid on models under 70B—coding syntax and strict JSON adherence degrade rapidly.
+
+## Why `imatrix` Calibration Matters
+
+Not all weights are equally important. An **importance matrix (`imatrix`)** runs a short calibration pass over representative text (code, chat, prose) to measure which weights experience the largest activations. `llama-quantize --imatrix` then allocates higher precision to sensitive weights and compresses less critical ones more aggressively.
+
+<DecisionDrill drillId="quantization-tradeoffs" />
+
+<CommandChallenge drillId="cmd-gguf-quant" />
+
+<Quiz
+  quizId="quiz-quantization"
+  title="Quantization Knowledge Check"
+  competencies={["quantization"]}
+  questions={[
+    {
+      question: "What does an importance matrix (--imatrix) do during GGUF quantization?",
+      options: [
+        "It increases the context window to 128K automatically.",
+        "It measures activation sensitivity on calibration data so quantization preserves the most critical weights.",
+        "It converts a GGUF file into an Apple MLX format.",
+        "It disables FlashAttention at runtime."
+      ],
+      correctAnswer: 1,
+      explanation: "An imatrix identifies high-impact weights during calibration, significantly improving 3-bit and 4-bit GGUF quality at zero runtime cost."
+    },
+    {
+      question: "Which quantization format is the standard choice for multi-user vLLM/SGLang serving on modern NVIDIA Ada/Hopper GPUs?",
+      options: [
+        "Q2_K GGUF",
+        "Native FP8 (or AWQ for 4-bit) Safetensors",
+        "Legacy pickle .pt checkpoints",
+        "EXL2"
+      ],
+      correctAnswer: 1,
+      explanation: "vLLM and SGLang achieve peak throughput with native FP8 or AWQ Safetensors kernels plus PagedAttention."
+    }
+  ]}
+/>

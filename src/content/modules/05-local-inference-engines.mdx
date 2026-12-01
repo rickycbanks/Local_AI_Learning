@@ -1,0 +1,72 @@
+---
+title: Inference Engines — llama.cpp, Ollama, vLLM, SGLang & MLX
+description: Compare the major local inference runtimes and pick the right serving engine for solo desktop use, Apple Silicon, or multi-user servers.
+level: Applied
+estimated_minutes: 20
+competencies:
+  - inference-engines
+  - hardware
+practice:
+  - reference
+  - command-drill
+  - quiz
+practice_focus:
+  - Match each inference runtime to its target hardware and concurrency profile.
+  - Launch a multi-GPU or single-host OpenAI-compatible endpoint with safe memory flags.
+outcomes:
+  - Explain what Ollama adds on top of llama.cpp—and where direct llama-server gives finer control.
+  - Understand when to step up to vLLM (PagedAttention) or SGLang (RadixAttention).
+  - Recognize why MLX is the fastest native path on Apple Silicon Macs.
+---
+
+# Module 5: Picking the Right Local Inference Engine
+
+The engine you run matters almost as much as the model weights. A single-user desktop runtime behaves very differently from a continuous-batching GPU server.
+
+## The Five Core Stacks
+
+- **`llama.cpp` (`llama-server` / `llama-cli`):** Pure C/C++ engine powering CUDA, Vulkan, ROCm, Metal, and CPU inference. Gives you exact control over FlashAttention, KV quantization, GBNF grammars, and layer offloading.
+- **Ollama:** Developer-friendly daemon and CLI built on `llama.cpp` with an OCI-style model registry (`ollama pull`), automatic GPU detection, and an OpenAI-compatible API. Ideal for fast local onboarding; watch default context sizes (`num_ctx` often defaults low unless overridden).
+- **vLLM:** Production standard for multi-user GPU serving. Uses **PagedAttention** and **continuous batching** to maximize GPU utilization across dozens of concurrent requests.
+- **SGLang:** High-throughput serving engine built for multi-turn agents and structured outputs. Uses **RadixAttention** (prefix-tree KV caching) and compressed FSM constrained decoding.
+- **MLX (`mlx-lm`):** Apple's native unified-memory framework for M-series Macs, avoiding Metal/GGUF translation layers for top Mac decode speed and easy local LoRA fine-tuning.
+
+<InferenceStackReference />
+
+## Avoiding the Default Context Trap
+
+When switching from cloud APIs to local engines, always check the **active context window** at startup:
+- Many desktop wrappers default to `2048` or `4096` tokens even if the model supports `128K`, silently truncating your system prompt or code files.
+- Always pass explicit context flags (`-c 32768` in `llama-server`, `num_ctx` in Ollama Modelfiles, or `--max-model-len` in vLLM).
+
+<CommandChallenge drillId="cmd-engine-launch" />
+
+<Quiz
+  quizId="quiz-engines"
+  title="Inference Engines Check"
+  competencies={["inference-engines"]}
+  questions={[
+    {
+      question: "Why do vLLM and SGLang outperform standard desktop runners under 15+ concurrent users?",
+      options: [
+        "They automatically quantize every model to 2-bit at runtime.",
+        "They use continuous batching and paged/radix KV-cache management instead of stalling behind one request at a time.",
+        "They bypass the tokenizer completely.",
+        "They only run on Apple Silicon."
+      ],
+      correctAnswer: 1,
+      explanation: "Iteration-level continuous batching and PagedAttention/RadixAttention keep GPU compute saturated across concurrent users."
+    },
+    {
+      question: "Which runtime is purpose-built for Apple Silicon's unified memory without GGUF translation overhead?",
+      options: [
+        "ExLlamaV2",
+        "MLX (mlx-lm)",
+        "TensorRT-LLM",
+        "ONNX CPU"
+      ],
+      correctAnswer: 1,
+      explanation: "Apple's MLX framework runs natively on Apple Silicon unified memory and provides top local efficiency on M-series Macs."
+    }
+  ]}
+/>

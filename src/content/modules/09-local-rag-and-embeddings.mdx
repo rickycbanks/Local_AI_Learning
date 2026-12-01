@@ -1,0 +1,66 @@
+---
+title: Local RAG, Embeddings & Hybrid Retrieval
+description: Build fast, private Retrieval-Augmented Generation with local embeddings, BM25 hybrid search, cross-encoder rerankers, and clean context hygiene.
+level: Applied
+estimated_minutes: 20
+competencies:
+  - rag-retrieval
+  - context-kv
+practice:
+  - decision-drill
+  - quiz
+practice_focus:
+  - Decide when to use local RAG vs. long-context prompting.
+  - Combine BM25 lexical search, dense embeddings, and reranking to eliminate exact-match misses.
+outcomes:
+  - Explain why stuffing 100K tokens per query hurts TTFT and recall ("context rot").
+  - Choose modern local embedding and reranker models (including Matryoshka embeddings).
+  - Design a hybrid retrieval pipeline that keeps prompts compact and grounded.
+---
+
+# Module 9: Local RAG, Embeddings &amp; Hybrid Retrieval
+
+Even with 128K context windows, **Retrieval-Augmented Generation (RAG)** remains essential for private local AI. Thousands of docs will never fit into a single prompt, and stuffing 80K–100K noisy tokens into every query destroys Time-To-First-Token (TTFT) and triggers **context rot**.
+
+## The Local RAG Stack
+
+A high-accuracy local RAG pipeline is lightweight and runs well alongside your generator model:
+
+1. **Chunking with structure:** Split by Markdown headings, functions/classes, or semantic boundaries (typically ~300–600 tokens with small overlap), preserving file path and heading metadata.
+2. **Dense Embeddings (`0.6B`–`4B` or compact `300M` models):** Modern open-weight embedders (like `Qwen3-Embedding`, `BGE-M3`, `Nomic-Embed`) often support **Matryoshka Representation Learning (MRL)**, letting you truncate vectors from 1024-d to 256-d/512-d to save index RAM with minimal accuracy drop.
+3. **Hybrid Search (BM25 + Dense):** Dense vectors understand synonyms ("disk full" matches "no space left on device"), while **BM25** nails exact error codes, UUIDs, hostnames, and function names. Fuse both with Reciprocal Rank Fusion (RRF).
+4. **Cross-Encoder Reranker:** Run a fast local reranker over the top 20–30 fused candidates and feed only the **top 5–8 chunks** to your generator LLM.
+
+> **High-leverage insight:** Adding a 0.6B local reranker often improves answer quality more than doubling your generator LLM from 14B to 32B.
+
+<DecisionDrill drillId="rag-vs-long-context" />
+
+<Quiz
+  quizId="quiz-local-rag"
+  title="Local RAG & Retrieval Check"
+  competencies={["rag-retrieval", "context-kv"]}
+  questions={[
+    {
+      question: "Why does hybrid search (BM25 + dense embeddings) outperform pure vector search on technical docs?",
+      options: [
+        "BM25 compresses the LLM weights to 4-bit.",
+        "BM25 catches exact symbol names, error codes, and hostnames that dense semantic vectors can blur.",
+        "Pure vector search cannot run locally.",
+        "Hybrid search eliminates the need for chunking."
+      ],
+      correctAnswer: 1,
+      explanation: "Lexical BM25 excels at exact identifiers while dense vectors capture semantic meaning; combining them covers both failure modes."
+    },
+    {
+      question: "What practical benefit do Matryoshka (MRL) embeddings provide for local vector stores?",
+      options: [
+        "They let you truncate embedding dimensions (e.g., 1024 -> 256) to cut RAM and storage with minimal retrieval loss.",
+        "They automatically translate PDFs into SQL.",
+        "They replace the generator LLM completely.",
+        "They disable KV-cache growth."
+      ],
+      correctAnswer: 0,
+      explanation: "MRL packs the strongest semantic signal into early vector dimensions, enabling compact local indexes."
+    }
+  ]}
+/>

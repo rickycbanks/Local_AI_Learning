@@ -1,0 +1,79 @@
+---
+title: Structured Outputs, Function Calling & Local Agents (MCP)
+description: Make local models emit reliable JSON schemas, wire up tool calling without template bugs, and connect local agents via Model Context Protocol (MCP).
+level: Applied
+estimated_minutes: 22
+competencies:
+  - prompting-structured
+  - inference-engines
+practice:
+  - decision-drill
+  - command-drill
+  - quiz
+practice_focus:
+  - Enforce valid JSON with response_format / GBNF grammars without hurting reasoning quality.
+  - Debug tool-calling failures caused by chat-template mismatches or tool-schema bloat.
+outcomes:
+  - Use JSON Schema constrained decoding over OpenAI-compatible local APIs.
+  - Design schemas that allow brief reasoning before committing to a classification enum.
+  - Connect local LLMs to filesystem, git, and API tools safely using MCP.
+---
+
+# Module 8: Structured Outputs, Tool Calling &amp; MCP
+
+Turning a local LLM from a chat toy into a dependable software component requires **deterministic structure**: valid JSON, clean tool calls, and standardized integrations.
+
+## Constrained Decoding (JSON Schema &amp; GBNF)
+
+Asking nicely in a prompt ("Please return ONLY valid JSON") eventually fails—models wrap output in markdown fences or emit trailing commas. Modern local engines solve this at the **logit sampling layer**:
+
+- **`llama.cpp`:** Uses **GBNF grammars** or OpenAI-compatible `response_format: { type: "json_schema" }`.
+- **`vLLM` / `SGLang`:** Uses guided-decoding finite state machines (`xgrammar`, `outlines`, compressed FSMs) that mask out any token violating the schema.
+
+> **Pro tip:** Put a brief `"reasoning"` string field *before* your `"decision"` or `"severity"` enum in the JSON schema. Because LLMs generate left-to-right, forcing the enum as the very first token prevents the model from thinking through edge cases first.
+
+## Why Local Tool Calling Fails (and How to Fix It)
+
+When a local model emits raw XML/JSON text instead of structured `tool_calls`, check three things:
+
+1. **Chat Template &amp; Parser Flag:** Ensure the serving engine uses the model's exact Jinja chat template and tool-call parser (for example, `--enable-auto-tool-choice --tool-call-parser ...` in vLLM, or `--jinja` in `llama-server`).
+2. **Tool Bloat:** Passing 30+ MCP tools crowds attention and wastes thousands of prefix tokens. Scope each agent step to the 5–10 tools it actually needs.
+3. **Clean Descriptions &amp; Enums:** Give parameters explicit `enum` values and concise descriptions.
+
+## Model Context Protocol (MCP)
+
+**MCP** standardizes how local hosts (IDE extensions, CLI agents, desktop apps) talk to external tools over `stdio` or Streamable HTTP. Instead of writing custom tool wrappers for every client, you run focused MCP servers (filesystem, git, Postgres, docs) and expose them to your local OpenAI-compatible endpoint.
+
+<DecisionDrill drillId="structured-output-design" />
+
+<CommandChallenge drillId="cmd-openai-api-tools" />
+
+<Quiz
+  quizId="quiz-tools-mcp"
+  title="Structured Outputs & MCP Check"
+  competencies={["prompting-structured"]}
+  questions={[
+    {
+      question: "Why is placing a 'reasoning' field before a 'category' enum helpful in a constrained JSON schema?",
+      options: [
+        "JSON parsers require keys in alphabetical order.",
+        "Autoregressive models generate left-to-right, so generating brief reasoning first improves accuracy before committing to the enum.",
+        "It reduces VRAM usage by 50%.",
+        "It disables GBNF grammar checking."
+      ],
+      correctAnswer: 1,
+      explanation: "Because tokens are generated sequentially, reasoning tokens generated before the classification token act as scratchpad context."
+    },
+    {
+      question: "What is the most common cause of a local model printing tool JSON as plain assistant text instead of structured tool_calls?",
+      options: [
+        "Using an NVMe SSD.",
+        "A mismatched chat template or missing tool-call parser flag on the inference server.",
+        "Enabling FlashAttention.",
+        "Using FP8 instead of FP16."
+      ],
+      correctAnswer: 1,
+      explanation: "Tool-call extraction depends on the server applying the model's exact Jinja tool template and parsing its tool-call tokens."
+    }
+  ]}
+/>

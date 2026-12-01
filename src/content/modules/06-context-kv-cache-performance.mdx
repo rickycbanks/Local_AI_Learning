@@ -1,0 +1,76 @@
+---
+title: Long Context, KV Cache & Performance Tuning
+description: Prevent silent OOM crashes at 32K–128K context, tune FlashAttention and KV-cache quantization, and use prefix caching & speculative decoding.
+level: Applied
+estimated_minutes: 24
+competencies:
+  - context-kv
+  - inference-engines
+practice:
+  - decision-drill
+  - command-drill
+  - quiz
+practice_focus:
+  - Diagnose why models that fit at 4K OOM or stall at 32K–64K context.
+  - Tune FlashAttention, KV-cache precision, chunked prefill, and prefix caching.
+outcomes:
+  - Size KV cache accurately across context length and parallel request slots.
+  - Use FlashAttention + q8_0 KV quantization safely in llama-server.
+  - Speed up multi-turn agents with prefix caching and speculative decoding.
+---
+
+# Module 6: Long Context, KV Cache &amp; Performance Tuning
+
+"The weights are 17GB and I have a 24GB GPU—why did it crash at 64K context?"
+Almost every time, the culprit is **KV cache** growth multiplied by **parallel request slots**.
+
+## Where the Memory Goes
+
+Total GPU memory during inference is:
+
+```text
+Total VRAM = Model Weights + KV Cache (per active slot × slots) + Activation / CUDA Scratch Buffers
+```
+
+Even with GQA, a 27B–32B model's **FP16 KV cache** can consume ~4–10+ GB at 32K–64K tokens—and if your server reserves 4 parallel slots (`--parallel 4`), that allocation multiplies.
+
+## Four High-Leverage Tuning Levers
+
+1. **FlashAttention (`-fa on`):** Computes exact attention in fast GPU SRAM tiles, slashing intermediate memory at long contexts and speeding up prefill.
+2. **KV-Cache Quantization (`-ctk q8_0 -ctv q8_0`):** Cuts KV-cache VRAM in half with negligible quality loss on most models. (`q4_0` saves 75%, though test carefully on needle-in-haystack recall).
+3. **Prefix Caching / RadixAttention:** Keeps KV states for repeated system prompts, tool schemas, and RAG docs hot in memory so follow-up turns skip full prefill.
+4. **Chunked Prefill &amp; Speculative Decoding:** Chunked prefill prevents a huge prompt from freezing other users' streaming; speculative decoding uses a tiny draft model (e.g., 0.6B/1.7B) to accelerate single-user code/text generation by 1.5x–2.5x.
+
+<DecisionDrill drillId="kv-cache-oom-triage" />
+
+<CommandChallenge drillId="cmd-llama-server-tuning" />
+
+<Quiz
+  quizId="quiz-context-kv"
+  title="Context & KV Cache Check"
+  competencies={["context-kv", "inference-engines"]}
+  questions={[
+    {
+      question: "What does enabling `-fa on -ctk q8_0 -ctv q8_0` in llama-server achieve?",
+      options: [
+        "It forces the model to run on CPU only.",
+        "It enables FlashAttention and quantizes the K/V cache to 8-bit, roughly halving KV memory at long contexts.",
+        "It converts a Dense model into an MoE model.",
+        "It disables the system prompt."
+      ],
+      correctAnswer: 1,
+      explanation: "FlashAttention reduces attention scratch memory and unlocks 8-bit KV-cache quantization (`q8_0`) with minimal accuracy impact."
+    },
+    {
+      question: "Why does prefix caching dramatically reduce TTFT in multi-turn coding agents?",
+      options: [
+        "Because it skips reading the model weights.",
+        "Because it reuses the already-computed KV cache for the unchanged system prompt and tool definitions.",
+        "Because it drops the output temperature to 0.",
+        "Because it deletes conversation history."
+      ],
+      correctAnswer: 1,
+      explanation: "When the prompt prefix is identical byte-for-byte, the server reuses cached KV states instead of re-prefilling thousands of tokens every turn."
+    }
+  ]}
+/>

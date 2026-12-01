@@ -1,0 +1,84 @@
+---
+title: Hardware Sizing — VRAM, Bandwidth & Bottlenecks
+description: Learn why LLM generation is memory-bandwidth bound, how to size VRAM for weights + KV cache, and when unified memory wins.
+level: Core
+estimated_minutes: 22
+competencies:
+  - hardware
+  - context-kv
+practice:
+  - calculator
+  - command-drill
+  - quiz
+practice_focus:
+  - Calculate total memory from weights, KV cache, and runtime buffers before downloading weights.
+  - Distinguish compute-bound prefill (TTFT) from bandwidth-bound decode (tok/s).
+outcomes:
+  - Estimate realistic tokens/sec from GPU or unified-memory bandwidth.
+  - Explain why partial CPU offloading over PCIe destroys decode throughput.
+  - Inspect GPU compute capability, free VRAM, and NVLink/PCIe topology on Linux.
+---
+
+# Module 3: Hardware Sizing, VRAM &amp; Bandwidth
+
+The biggest mistake newcomers make is sizing hardware by **TFLOPS** or **disk size** alone. Local LLM performance is governed by two completely different bottlenecks depending on the phase of a request:
+
+1. **Prompt Prefill (TTFT):** Processing your input prompt happens in parallel across all prompt tokens. This phase is **compute-bound** (Tensor Core TFLOPS matter).
+2. **Token Generation / Decode (tok/s):** Generating each new token requires reading the active model weights from VRAM into compute units *for every single token*. This phase is **memory-bandwidth bound** (`GB/s` matters).
+
+## The Bandwidth Ceiling Formula
+
+For single-user (`batch = 1`) generation when the model fits 100% in VRAM:
+
+```text
+Max Theoretical tok/s ≈ (Memory Bandwidth in GB/s × ~0.75) / (Active Weight Size in GB)
+```
+
+- On an **RTX 4090 (1,008 GB/s)** running a 27B `Q4_K_M` model (~16.5 GB), `1008 × 0.75 / 16.5 ≈ 45 tok/s`.
+- On a **MacBook Pro M4 Max (546 GB/s)** running the same 16.5 GB model, `546 × 0.75 / 16.5 ≈ 25 tok/s`.
+- On a **30B-A3B MoE (`~2 GB` active)** on that same M4 Max, `546 × 0.75 / 2.0` jumps well past **100+ tok/s**.
+
+## Discrete GPUs vs. Unified Memory
+
+| Hardware Tier | Typical Capacity | Bandwidth | Best Role |
+| :--- | :--- | :--- | :--- |
+| **Consumer 16GB GPU** (4060 Ti / 5060 Ti) | 16 GB | ~288–448 GB/s | Snappy 7B–14B dense or 20B MoE |
+| **Enthusiast 24GB–32GB GPU** (3090 / 4090 / 5090) | 24–32 GB | 936–1,792 GB/s | Fast 24B–32B dense coding &amp; long-context prefill |
+| **Apple Silicon Unified** (M3/M4 Max &amp; Ultra) | 64–192+ GB | 400–800 GB/s | Hosting 70B–120B+ models silently on a desk |
+| **Multi-GPU Workstation** (2x 24GB / 48GB) | 48–96 GB | 900+ GB/s per card | Multi-user vLLM/SGLang with Tensor Parallelism |
+
+> **Warning on partial offload:** If even 20% of a dense model spills over PCIe onto DDR5 system RAM (~60–90 GB/s), your decode speed drops from ~45 tok/s to ~6–10 tok/s.
+
+<VRAMCalculator />
+
+<CommandChallenge drillId="cmd-gpu-diagnostics" />
+
+<Quiz
+  quizId="quiz-hardware"
+  title="Hardware & VRAM Check"
+  competencies={["hardware"]}
+  questions={[
+    {
+      question: "Which hardware spec primarily limits single-user token generation speed (tok/s) once a model fits in VRAM?",
+      options: [
+        "NVMe SSD read speed.",
+        "GPU memory bandwidth (GB/s).",
+        "CPU L1 cache size.",
+        "DisplayPort bandwidth."
+      ],
+      correctAnswer: 1,
+      explanation: "Autoregressive decode reads active weights once per generated token, making memory bandwidth (GB/s) the dominant bottleneck."
+    },
+    {
+      question: "Why does an Apple Silicon Mac Studio (192GB unified memory, 800 GB/s) excel at 120B MoE models compared to a single 24GB discrete GPU?",
+      options: [
+        "Because 192GB unified memory holds all 120B weights without PCIe CPU-offload bottlenecks.",
+        "Because macOS compresses FP16 weights automatically by 10x.",
+        "Because discrete GPUs cannot run MoE models.",
+        "Because Apple Silicon has infinite prefill TFLOPS."
+      ],
+      correctAnswer: 0,
+      explanation: "Unified memory provides huge addressable capacity at high bandwidth so large models stay off slow PCIe buses."
+    }
+  ]}
+/>

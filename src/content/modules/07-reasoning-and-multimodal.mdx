@@ -1,0 +1,79 @@
+---
+title: Local Reasoning Models & Multimodal (Vision/Audio)
+description: Learn when to deploy thinking models vs. fast instruct models, manage reasoning token budgets, and run local vision-language models with mmproj.
+level: Applied
+estimated_minutes: 20
+competencies:
+  - reasoning-multimodal
+  - prompting-structured
+practice:
+  - decision-drill
+  - quiz
+practice_focus:
+  - Route low-latency tasks to fast instruct models and hard logic/debugging to reasoning models.
+  - Configure thinking-token budgets and clean multi-turn history of verbose internal monologues.
+outcomes:
+  - Prevent truncated answers caused by tight max_tokens on thinking models.
+  - Explain how multimodal projectors (mmproj) and native vision encoders work locally.
+  - Design a clean dual-model routing strategy on local hardware.
+---
+
+# Module 7: Reasoning &amp; Multimodal Models Locally
+
+Two shifts define modern open-weight models: **test-time reasoning** (models that emit `<think>` blocks before answering) and **native multimodality** (vision and audio encoders running locally alongside the LLM).
+
+## Thinking Models vs. Fast Instruct Models
+
+Models like **DeepSeek-R1**, **Qwen3 (thinking mode)**, and **gpt-oss** spend extra tokens exploring hypotheses, checking edge cases, and self-correcting inside a reasoning trace before producing the final answer.
+
+| Scenario | Best Model Mode | Why |
+| :--- | :--- | :--- |
+| **IDE autocomplete, commit messages, quick formatting** | Fast non-thinking instruct | Zero `<think>` overhead; sub-second response |
+| **Multi-file debugging, math, complex SQL/architecture** | Reasoning / thinking model | Test-time compute catches subtle logic bugs |
+| **Multi-turn agent loops** | Hybrid + history pruning | Strip old `<think>` blocks from history so context stays lean |
+
+### Three Common Reasoning Traps
+
+1. **Truncating `max_tokens`:** If a model needs 1,200 tokens to think and you set `max_tokens: 512`, it stops mid-thought and never emits a final answer.
+2. **Keeping old `<think>` traces in chat history:** Only pass the final assistant answer back into subsequent turns.
+3. **Greedy decoding (`temperature: 0`) on R1-style models:** Many reasoning models recommend `temperature: 0.6` and `top_p: 0.95` to avoid repetition loops.
+
+## Running Local Vision &amp; Audio Models
+
+Modern open-weight families (such as **Gemma 3/4**, **Qwen2.5-VL / Qwen3-VL**, and **Llama 4**) process screenshots, PDFs, diagrams, and audio natively:
+
+- In **Safetensors (`vLLM` / `SGLang` / `MLX`)**, the vision encoder and projector ship inside the unified model directory.
+- In **`llama.cpp` (`GGUF`)**, the vision encoder is typically packaged as a separate **`mmproj-*.gguf`** file loaded with `--mmproj`.
+- Watch image resolution: high-resolution screenshots expand into hundreds or thousands of visual tokens, eating into your KV cache and prefill time.
+
+<DecisionDrill drillId="reasoning-vs-instruct" />
+
+<Quiz
+  quizId="quiz-reasoning-multimodal"
+  title="Reasoning & Multimodal Check"
+  competencies={["reasoning-multimodal"]}
+  questions={[
+    {
+      question: "What happens if you set max_tokens: 200 on a reasoning model tackling a hard debugging prompt?",
+      options: [
+        "It automatically compresses its thinking into 20 tokens.",
+        "It likely exhausts max_tokens inside its thinking block and never outputs the final answer.",
+        "It switches to a faster instruct model automatically.",
+        "It doubles VRAM usage."
+      ],
+      correctAnswer: 1,
+      explanation: "Reasoning tokens count toward max_tokens; cutting the budget too low truncates the response before the final answer."
+    },
+    {
+      question: "When running a Vision-Language GGUF model in llama.cpp, what is the mmproj file for?",
+      options: [
+        "It stores the LoRA fine-tuning weights.",
+        "It contains the multimodal vision/audio projector that maps image/audio embeddings into the LLM.",
+        "It is a GBNF grammar for JSON.",
+        "It replaces the tokenizer."
+      ],
+      correctAnswer: 1,
+      explanation: "Without the matching mmproj file passed via --mmproj, llama.cpp cannot project image inputs into the language model."
+    }
+  ]}
+/>

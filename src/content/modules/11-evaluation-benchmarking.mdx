@@ -1,0 +1,82 @@
+---
+title: Evaluation, Benchmarking & Detecting Silent Degradation
+description: Measure real prefill/decode throughput with llama-bench, catch quantization and template regressions, and build a golden local eval suite.
+level: Advanced
+estimated_minutes: 20
+competencies:
+  - evaluation
+  - quantization
+practice:
+  - command-drill
+  - decision-drill
+  - quiz
+practice_focus:
+  - Separate raw perplexity from task-level JSON, tool-calling, and long-context recall evals.
+  - Benchmark prefill (pp) and decode (tg) separately with reproducible runs.
+outcomes:
+  - Run repeatable speed benchmarks using llama-bench across runtime flags.
+  - Explain why a quantized model can pass WikiText perplexity yet break agent tool calls.
+  - Design a lightweight golden test suite before promoting model or engine upgrades.
+---
+
+# Module 11: Evaluation &amp; Benchmarking
+
+Upgrading a model, changing a quant from `Q5_K_M` to `IQ4_XS`, or bumping your inference engine version can introduce **silent regressions**—everything still responds, yet JSON validity or 32K needle recall quietly drops.
+
+## Benchmarking Speed Properly
+
+Never benchmark by timing a single `curl` or `ollama run` command—that mixes model load time, warmup, and tiny prompts. Measure the two phases independently:
+
+- **Prefill (`pp512` / `pp4096`):** Tokens/sec when ingesting prompt context (governs TTFT).
+- **Decode / Token Generation (`tg128`):** Tokens/sec when streaming output (governs ITL).
+
+Tools like **`llama-bench`** (for GGUF) and **`vllm bench serve`** (for multi-user throughput &amp; TTFT/TPOT percentiles) give clean, repeatable numbers.
+
+## Why Perplexity Alone Is Not Enough
+
+WikiText perplexity checks whether general English next-token probabilities survived quantization. It does **not** catch:
+- Broken special tokens or chat templates (`<|im_start|>`, tool-call delimiters).
+- Subtle degradation in multi-step reasoning or strict JSON schema adherence.
+- "Lost in the middle" recall failures at 32K–64K context when KV-cache quantization (`q4_0`) is too aggressive.
+
+## A Practical 4-Part Golden Gate
+
+Before promoting a new local model or quant to daily work:
+1. **Format &amp; Tool Suite:** 20–50 real prompts asserting valid JSON Schema and correct tool/argument extraction.
+2. **Coding / Domain Execution:** Real unit-test pass rate or domain golden answers (LLM-as-judge or deterministic checks).
+3. **Long-Context Needle Check:** Retrieve exact facts placed at 10%, 50%, and 90% depth of your target context window.
+4. **Throughput &amp; Latency Gate:** `pp` and `tg` tok/s plus peak VRAM on your actual hardware.
+
+<CommandChallenge drillId="cmd-benchmark-throughput" />
+
+<DecisionDrill drillId="eval-quant-regression" />
+
+<Quiz
+  quizId="quiz-evaluation"
+  title="Evaluation & Benchmarking Check"
+  competencies={["evaluation", "quantization"]}
+  questions={[
+    {
+      question: "Why should you benchmark pp512 (prefill) and tg128 (decode) separately?",
+      options: [
+        "Because prefill is compute-bound (TTFT) while decode is memory-bandwidth bound (streaming tok/s).",
+        "Because llama-bench cannot measure decode speed.",
+        "Because prefill only uses CPU RAM.",
+        "Because decode happens before prefill."
+      ],
+      correctAnswer: 0,
+      explanation: "Flags like FlashAttention or batch size affect compute-bound prefill and bandwidth-bound decode differently."
+    },
+    {
+      question: "A Q4 quant matches BF16 on WikiText perplexity, yet fails tool calling. What is the best next check?",
+      options: [
+        "Increase WikiText size.",
+        "Inspect the chat template, special stop/tool tokens, and run a golden tool-calling task suite.",
+        "Set temperature to 1.8.",
+        "Disable KV cache."
+      ],
+      correctAnswer: 1,
+      explanation: "Perplexity misses special-token quantization damage and template mismatches; task-level tool evals catch them immediately."
+    }
+  ]}
+/>

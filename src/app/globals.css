@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+@layer base {
+  .prose {
+    @apply max-w-none;
+  }
+  .prose h1 {
+    @apply text-4xl font-extrabold tracking-tight mb-8 text-zinc-900 dark:text-zinc-50;
+  }
+  .prose h2 {
+    @apply text-2xl font-bold tracking-tight mt-12 mb-6 pb-2 border-b border-zinc-100 dark:border-zinc-800 text-zinc-800 dark:text-zinc-100;
+  }
+  .prose h3 {
+    @apply text-xl font-bold mt-8 mb-4 text-zinc-800 dark:text-zinc-200;
+  }
+  .prose p {
+    @apply leading-relaxed mb-6 text-zinc-600 dark:text-zinc-400;
+  }
+  .prose code {
+    @apply bg-zinc-100 dark:bg-zinc-900 px-1.5 py-0.5 rounded text-blue-600 dark:text-blue-400 font-mono text-[0.9em] before:content-none after:content-none;
+  }
+  .prose pre {
+    @apply bg-zinc-950 dark:bg-zinc-900 border border-zinc-800 rounded-2xl p-6 my-8 overflow-x-auto;
+  }
+  .prose pre code {
+    @apply bg-transparent p-0 text-zinc-300 dark:text-zinc-300 text-sm;
+  }
+  .prose table {
+    @apply w-full border-collapse border border-zinc-200 dark:border-zinc-800 my-8 text-left;
+  }
+  .prose th,
+  .prose td {
+    @apply border border-zinc-200 dark:border-zinc-800 p-3 text-sm;
+  }
+  .prose th {
+    @apply bg-zinc-50 dark:bg-zinc-900 font-bold text-zinc-700 dark:text-zinc-200;
+  }
+  .prose td {
+    @apply text-zinc-600 dark:text-zinc-400;
+  }
+  .prose .task-list-item {
+    @apply list-none flex items-start gap-2;
+  }
+  .prose .task-list-item input[type="checkbox"] {
+    @apply mt-1.5;
+  }
+}
