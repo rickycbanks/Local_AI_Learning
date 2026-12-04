@@ -56,6 +56,188 @@ export interface PracticePrompt {
 }
 
 export const decisionDrills: Record<string, DecisionDrillConfig> = {
+  "cloud-vs-local-decision": {
+    id: "cloud-vs-local-decision",
+    eyebrow: "Decision drill",
+    title: "Decide between closed-weight cloud APIs and local open-weight models",
+    description:
+      "You are advising a small engineering team that currently relies on Claude, Gemini, and OpenAI APIs and wants to introduce local open-weight models without hurting productivity.",
+    competencies: ["open-weights"],
+    steps: [
+      {
+        prompt: "Step 1: Which workload is the strongest first candidate to move from a cloud API to a local open-weight model?",
+        context:
+          "Your team has two 24GB GPU developer workstations and handles both sensitive customer log triage and occasional deep architecture design reviews.",
+        evidence: [
+          "Workload A: Daily automated triage and summarization of internal customer logs containing PII and API keys.",
+          "Workload B: Once-a-week 150K-token cross-system architecture review requiring peak frontier reasoning.",
+          "Budget: Existing developer workstations only; no cluster purchase approved yet.",
+        ],
+        options: [
+          {
+            label:
+              "Move Workload A (private log triage & high-volume daily tasks) to a local open-weight model, while keeping Workload B on a frontier cloud API.",
+            score: 2,
+            feedback:
+              "Strong. This hybrid split puts sensitive, high-frequency work on zero-marginal-cost local hardware while reserving frontier cloud APIs for rare, hardest-problem spikes.",
+          },
+          {
+            label:
+              "Move both workloads immediately to a local 8B model so you can cancel every cloud subscription today.",
+            score: 0,
+            feedback:
+              "Weak. Forcing a small local model to replace a frontier cloud model on rare 150K-token architecture reviews will frustrate the team and erode trust in local AI.",
+          },
+          {
+            label:
+              "Keep both workloads on cloud APIs until the team can buy an 8xH100 server.",
+            score: 1,
+            feedback:
+              "Acceptable if compliance permits, but you miss an easy win: a modern 14B–32B local model already handles private log triage well on a 24GB workstation.",
+          },
+        ],
+      },
+      {
+        prompt: "Step 2: A teammate asks, 'Once we switch to an open-weight model, do we still get automatic safety filters, prompt routing, and silent model upgrades like ChatGPT or Claude?'",
+        evidence: [
+          "Teammates are used to web chat apps and hosted cloud endpoints.",
+          "You need to set realistic operational expectations before rolling out local models.",
+        ],
+        options: [
+          {
+            label:
+              "Explain that open-weight models give you frozen, downloadable weights—meaning no surprise silent regressions, but your team now owns the system prompt, runtime, updates, and guardrails.",
+            score: 2,
+            feedback:
+              "Strong. Clear-eyed ownership is the defining trade-off of open-weight models: you gain reproducibility and control, and you take on runtime responsibility.",
+          },
+          {
+            label:
+              "Tell them Ollama automatically mirrors Claude's hidden system prompts and cloud routing behind the scenes.",
+            score: 0,
+            feedback:
+              "Weak. Local runtimes load only the model weights, tokenizer, and chat template—there is no hidden cloud orchestration layer.",
+          },
+          {
+            label:
+              "Tell them open-weight models work identically to cloud apps as long as you stay connected to the internet.",
+            score: 1,
+            feedback:
+              "Partial. Local open-weight models can run completely offline once downloaded, and they differ fundamentally in who controls the weights, runtime, and surrounding product layer.",
+          },
+        ],
+      },
+    ],
+    rubric: {
+      weak: {
+        title: "Cloud-only mental model",
+        description:
+          "You either expected local open-weight models to behave like managed SaaS apps or tried to replace frontier cloud tasks without matching hardware.",
+      },
+      acceptable: {
+        title: "Cautious transition instincts",
+        description:
+          "You avoided major breakage, though you can draw a sharper line between workloads that thrive locally and those that still justify cloud APIs.",
+      },
+      strong: {
+        title: "Clear hybrid open-weight judgment",
+        description:
+          "You matched privacy-sensitive, repeatable workloads to local weights, kept frontier spikes in the cloud, and set honest operational expectations.",
+      },
+    },
+  },
+
+  "sourcing-and-concepts": {
+    id: "sourcing-and-concepts",
+    eyebrow: "Decision drill",
+    title: "Decode model names & source weights safely",
+    description:
+      "You want to run your first local coding assistant on a laptop or desktop with 16GB VRAM and are browsing Hugging Face and Ollama.",
+    competencies: ["open-weights", "hardware", "inference-engines"],
+    steps: [
+      {
+        prompt: "Step 1: On Hugging Face, you see four repos for a 14B model. Which one should you choose for local chat/coding in llama.cpp or LM Studio?",
+        context:
+          "You want a ready-to-chat coding assistant that fits comfortably in 16GB VRAM with room for a 16K context window.",
+        evidence: [
+          "Repo A: Official org `Qwen/Qwen3-14B-Base` (BF16 Safetensors, ~28GB).",
+          "Repo B: Trusted quantizer `bartowski/Qwen3-14B-Instruct-GGUF` — file `Q4_K_M.gguf` (~9GB), verified against the official model card.",
+          "Repo C: Random newly created account `free-ai-models99/qwen-14b-uncensored-pickle.bin` (~10GB).",
+        ],
+        options: [
+          {
+            label:
+              "Repo B (`Instruct`, `Q4_K_M.gguf`, ~9GB) from a known maintainer, cross-checking the official org's model card for license and chat template.",
+            score: 2,
+            feedback:
+              "Strong. You picked an Instruct variant (not Base), a safe 4-bit GGUF that fits 16GB VRAM with generous KV-cache headroom, and verified provenance via the official model card.",
+          },
+          {
+            label:
+              "Repo A (`Base`, BF16 Safetensors, ~28GB) because official unquantized repos always give the best chat experience.",
+            score: 0,
+            feedback:
+              "Weak. Two traps at once: a Base model is not post-trained for chat/instruction following, and 28GB in BF16 will overflow 16GB VRAM onto slow CPU RAM.",
+          },
+          {
+            label:
+              "Repo C (`pickle.bin`, ~10GB) because it is small and already fits in 16GB VRAM.",
+            score: 0,
+            feedback:
+              "Weak. Unverified accounts distributing legacy `.bin` pickle files are a major supply-chain hazard and should be avoided.",
+          },
+        ],
+      },
+      {
+        prompt: "Step 2: You run `ollama run qwen3:14b` and notice that pasting a 20K-token file makes the model forget the top of the file. What basic concept explains this?",
+        evidence: [
+          "The official model card advertises a 32K–128K context window.",
+          "Ollama pulled the model cleanly and generates quickly at 55 tok/s.",
+        ],
+        options: [
+          {
+            label:
+              "Ollama defaults to a smaller runtime context window (often 4K–8K tokens) to conserve KV-cache VRAM unless you explicitly raise `num_ctx`.",
+            score: 2,
+            feedback:
+              "Strong. Convenience registries like Ollama cap default context sizes to avoid surprise out-of-memory crashes; always check the runtime context setting alongside the model card.",
+          },
+          {
+            label:
+              "4-bit quantization deletes the model's tokenizer so it can only read 2,000 words.",
+            score: 0,
+            feedback:
+              "Weak. Quantization compresses weight precision, not the tokenizer vocabulary or architecture context design.",
+          },
+          {
+            label:
+              "The model weights are corrupted and must be re-downloaded from Hugging Face in BF16.",
+            score: 1,
+            feedback:
+              "Not quite—if the model runs smoothly at 55 tok/s, the weights are fine. Check the configured context window (`num_ctx`) before suspecting corrupted files.",
+          },
+        ],
+      },
+    ],
+    rubric: {
+      weak: {
+        title: "Watch for beginner sourcing traps",
+        description:
+          "Review the difference between Base vs. Instruct models, 16-bit vs. 4-bit memory footprints, and safe tensor formats before downloading.",
+      },
+      acceptable: {
+        title: "On the right track",
+        description:
+          "You avoided major pitfalls, though checking runtime defaults like context length will save you hours of debugging.",
+      },
+      strong: {
+        title: "Confident model sourcing & fundamentals",
+        description:
+          "You decoded model names accurately, verified provenance, matched quant size to VRAM headroom, and understood how runtimes manage context.",
+      },
+    },
+  },
+
   "model-family-selection": {
     id: "model-family-selection",
     eyebrow: "Decision drill",

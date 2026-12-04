@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ComponentPropsWithoutRef } from "react";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,6 +8,7 @@ import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import rehypeSlug from "rehype-slug";
 import CommandChallenge from "@/components/CommandChallenge";
 import DecisionDrill from "@/components/DecisionDrill";
+import GlossaryTooltip from "@/components/GlossaryTooltip";
 import InferenceStackReference from "@/components/InferenceStackReference";
 import ModuleProgressCard from "@/components/ModuleProgressCard";
 import PracticeSandbox from "@/components/PracticeSandbox";
@@ -21,8 +23,25 @@ import {
   getNextModule,
   getPreviousModule,
 } from "@/lib/modules";
+import rehypeGlossary from "@/lib/rehype-glossary";
+
+type GlossaryDfnProps = ComponentPropsWithoutRef<"dfn"> & {
+  "data-glossary-slug"?: string;
+};
+
+function GlossaryDfn({
+  children,
+  "data-glossary-slug": glossarySlug,
+  ...props
+}: GlossaryDfnProps) {
+  if (glossarySlug) {
+    return <GlossaryTooltip slug={glossarySlug}>{children}</GlossaryTooltip>;
+  }
+  return <dfn {...props}>{children}</dfn>;
+}
 
 const components = {
+  dfn: GlossaryDfn,
   VRAMCalculator,
   InferenceStackReference,
   Quiz,
@@ -44,6 +63,7 @@ const mdxOptions = {
         typeof rehypeAutolinkHeadings,
         { behavior: "wrap" },
       ],
+      rehypeGlossary,
     ],
   },
 };
@@ -236,8 +256,8 @@ export default async function ModulePage({ params }: PageProps) {
               Need a quick definition?
             </h2>
             <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">
-              Jump to the glossary for quantization, KV-cache, MoE, MCP, and inference engine
-              terms while you work through the module.
+              Hover over any underlined glossary term in this lesson for an instant explanation, or
+              browse the full A–Z reference.
             </p>
             <Link
               href="/glossary"

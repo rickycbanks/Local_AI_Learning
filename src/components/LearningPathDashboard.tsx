@@ -38,7 +38,9 @@ export default function LearningPathDashboard({
   modules,
 }: LearningPathDashboardProps) {
   const { state, completedModuleSet } = useLearningProgress();
-  const completedModules = state.completedModules.length;
+  const completedModules = modules.filter((mod) =>
+    completedModuleSet.has(mod.slug),
+  ).length;
   const totalModules = modules.length;
   const progressByCompetency = getCompetencyCoverage(modules, completedModuleSet).sort(
     (left, right) => right.progress - left.progress,

@@ -19,7 +19,7 @@ outcomes:
   - Understand when KV-cache quantization (Q8_0 / Q4_0) is safe to enable.
 ---
 
-# Module 4: Quantization Without Silent Degradation
+# Module 6: Quantization Without Silent Degradation
 
 Quantization reduces each model parameter from 16 bits (`BF16`/`FP16`, ~2 bytes/param) down to 8 bits, 4 bits, or even 3 bits. Done well, a 4-bit model retains ~98–99% of its capability while fitting in a quarter of the VRAM and streaming nearly 4x faster. Done poorly, it introduces subtle syntax errors, broken tool calls, and repetition loops.
 

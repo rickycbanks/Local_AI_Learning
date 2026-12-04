@@ -1,0 +1,144 @@
+---
+title: Basic Concepts & Where to Source Models
+description: Learn the core vocabulary (parameters, tokens, VRAM, quantization, MoE, KV cache) and where to safely find and download open-weight models.
+level: Core
+estimated_minutes: 18
+competencies:
+  - open-weights
+  - hardware
+  - inference-engines
+practice:
+  - decision-drill
+  - quiz
+practice_focus:
+  - Decode model names (size, Base vs. Instruct, MoE notation, quantization tags) before downloading.
+  - Navigate Hugging Face, Ollama, and desktop model catalogs safely using model cards and trusted formats.
+outcomes:
+  - Explain parameters, tokens, context windows, VRAM, quantization, KV cache, and inference engines in plain language.
+  - Read a real open-weight model filename without guessing what the numbers and tags mean.
+  - Choose the right source (Hugging Face, Ollama, or LM Studio) and verify publisher provenance before pulling weights.
+---
+
+# Module 2: Basic Concepts &amp; Where to Source Models
+
+Before comparing specific model families and licenses in Module 3, you need a working grasp of the vocabulary that appears on every model page, hardware spec sheet, and command-line flag. Tip: you can also hover over any underlined glossary term anywhere in these lessons for an instant refresher.
+
+## Core concepts you need before picking a model
+
+### 1. Parameters (weights) &amp; Dense vs. MoE
+A model's size—like `8B`, `14B`, `32B`, or `70B`—counts its **parameters** in billions. Parameters are the learned numerical weights stored inside the model file.
+
+- In a **dense** model (e.g., `32B`), *every* parameter participates in generating every single token.
+- In a **MoE (Mixture of Experts)** model (written like `30B-A3B`), all 30B parameters must sit in memory, but only `3B` **active parameters** run per token—giving you much faster generation speed while holding larger knowledge capacity.
+
+### 2. Tokens, Tokenizer &amp; Context Window
+LLMs do not read raw characters or whole words—a bundled **tokenizer** splits text into **tokens** (roughly 3–4 characters in English, or short fragments of code).
+
+- Your **context window** (for example, `32K` or `128K` tokens) is the total working memory for a request: system prompt + conversation history + pasted files + the model's answer.
+- Generation speed is measured in **tokens per second (`tok/s`)**. Around `10–15 tok/s` keeps pace with human reading; `40+ tok/s` feels snappy for interactive coding and agent loops.
+
+### 3. VRAM, System RAM &amp; Unified Memory
+Where the model lives in memory determines whether it feels instant or painfully slow:
+
+- **VRAM (Video RAM):** High-bandwidth memory directly on a discrete GPU (often 5x–20x faster than regular PC RAM). Keeping the whole model inside VRAM is the golden rule of fast local inference.
+- **CPU / System RAM spill:** If a model is larger than your GPU's VRAM, parts of it overflow into slower system RAM—dropping speed from `50 tok/s` down to `2–5 tok/s`.
+- **Unified memory:** Systems like Apple Silicon (M-series Macs) and AMD Strix Halo share one large memory pool between CPU and GPU, letting a 64GB–128GB laptop host much larger models than a 16GB discrete GPU.
+
+### 4. Quantization &amp; KV Cache
+Uncompressed modern weights are stored in 16-bit floating point (`BF16`/`FP16`), taking roughly **2 bytes per parameter** (so a `32B` model takes ~64GB!).
+
+- **Quantization** compresses weights to lower bit-widths—most commonly **8-bit (`Q8_0` / `FP8`)** or **4-bit (`Q4_K_M` / `AWQ`)**—cutting memory usage by ~2x to ~4x with surprisingly small quality loss. That is how a `32B` model shrinks from ~64GB down to ~19GB and fits on a single 24GB GPU.
+- **KV cache** stores intermediate attention state for every token in your active conversation so the model does not recompute the whole prompt on every new word. Longer context windows expand the KV cache, so you must always leave a few gigabytes of VRAM headroom beyond the weight file size.
+
+### 5. Formats &amp; Inference Engines
+A downloaded model file (`Safetensors` or `GGUF`) is just inert data—like an `.mp4` video file. To actually run it, you load it into an **inference engine** (the media player):
+
+- **`Safetensors`:** Safe, data-only tensor format used for unquantized models, fine-tuning, and GPU-first servers like `vLLM` and `SGLang`.
+- **`GGUF`:** Self-contained single-file format (quantized weights + tokenizer + chat template) used by `llama.cpp`, `Ollama`, and `LM Studio` across GPUs, CPUs, and Macs.
+- **`MLX`:** Native Apple Silicon format/framework optimized directly for Mac unified memory.
+
+## How to read an open-weight model name
+
+Model names look cryptic until you break them into slots. Take a typical filename like:
+
+`Qwen3-32B-Instruct-Q4_K_M.gguf`
+
+| Segment | Meaning | Why it matters |
+| :--- | :--- | :--- |
+| **`Qwen3`** | Model family &amp; generation | Tells you the lab, architecture, and typical strengths |
+| **`32B`** (or `30B-A3B`) | Total parameters (and active params if MoE) | Drives memory footprint and speed |
+| **`Instruct`** | Post-training variant (`Base`, `Instruct`, `Thinking`, `Coder`) | **Watch out:** `Base` models only autocomplete text; pick `Instruct` / `Chat` / `Thinking` for assistant use |
+| **`Q4_K_M`** | Quantization level (~4-bit medium K-quant) | Balances size (~0.6 bytes/param) and quality |
+| **`.gguf`** | File format | Tells you which inference engines can load it directly |
+
+## Where to source open-weight models
+
+Almost every local AI workflow sources models from one of three places:
+
+### 1. Hugging Face (`huggingface.co`) — The primary source of truth
+Think of **Hugging Face** as GitHub for AI models. Labs publish official repositories first (for example, `Qwen/`, `meta-llama/`, `google/`, `deepseek-ai/`, `mistralai/`), usually in `Safetensors` format.
+
+- **Official orgs vs. trusted quantizers:** Official labs often publish full 16-bit or `FP8` weights, while well-known community maintainers (such as `ggml-org/`, `bartowski/`, `unsloth/`, and `mlx-community/`) convert and publish calibrated `GGUF` and `MLX` builds.
+- **Always read the Model Card:** Check the repository README ("Model Card") for the exact license, maximum context length, recommended sampling settings, and whether vision models require an extra `mmproj` file.
+- **Use the Files &amp; Versions tab:** Confirm you are grabbing `Safetensors` or `GGUF` files rather than legacy `.bin`/`.pt` checkpoints.
+
+### 2. Ollama (`ollama.com/library`) — Fastest one-command start
+**Ollama** works like Docker Hub for local LLMs (`ollama pull qwen3:14b` or `ollama run gemma3:12b`). It wraps `llama.cpp` and bundles the `GGUF` weights, chat template, and sensible defaults into a single tag.
+
+- **Strengths:** Zero file hunting, instant local API (`localhost:11434`), and easy switching between models.
+- **Watch-outs:** Default tags (like `:14b`) are usually 4-bit quantized—check the tag page if you want a higher quant—and Ollama often caps the default runtime context window (`num_ctx`) below the model's maximum so you do not accidentally run out of VRAM.
+
+### 3. Desktop catalogs &amp; enterprise registries
+- **LM Studio / Jan / Open WebUI:** Friendly desktop apps that search Hugging Face `GGUF` and `MLX` repos directly and estimate whether a specific quantization fits in your GPU's VRAM before you download.
+- **ModelScope, NVIDIA NGC &amp; OCI registries:** Useful mirrors or enterprise-vetted registries when organizations mirror approved weights internally.
+
+> **Sourcing rule of thumb:** Verify the official lab's **Model Card** on Hugging Face first—even if you plan to run the model via Ollama or a community `GGUF` repo—so you never get surprised by licenses, Base vs. Instruct variants, or hidden context caps.
+
+<DecisionDrill drillId="sourcing-and-concepts" />
+
+## Quick rubric: Explaining how you source a model
+
+- **Weak:** "I searched Google for a download link and grabbed the biggest file I saw."
+- **Acceptable:** "I ran `ollama pull` on a 14B model because it looked popular."
+- **Strong:** "I checked the official Hugging Face model card for license and Instruct variant details, verified a 4-bit GGUF (~9GB) fits my 16GB VRAM with KV-cache headroom, and configured my runtime context window deliberately."
+
+<Quiz
+  quizId="quiz-basic-concepts"
+  title="Basic Concepts & Sourcing Check"
+  competencies={["open-weights", "hardware", "inference-engines"]}
+  questions={[
+    {
+      question: "You download a model named `Llama-3.1-8B-Base` and ask it a question, but it keeps autocompleting your prompt with more questions instead of answering. Why?",
+      options: [
+        "Base models are only pre-trained for next-token completion; you need an Instruct or Chat post-trained variant for assistant conversations.",
+        "8B models are too small to answer questions.",
+        "You forgot to connect Ollama to OpenAI's API.",
+        "Base models only work on Apple Silicon."
+      ],
+      correctAnswer: 0,
+      explanation: "Base checkpoints predict likely next text rather than following user/assistant turns. Always select Instruct, Chat, or Reasoning variants for interactive use."
+    },
+    {
+      question: "Roughly why does a 32B model in 4-bit quantization fit inside a 24GB GPU when its original 16-bit weights require ~64GB?",
+      options: [
+        "Quantization deletes 75% of the model's layers.",
+        "Quantization compresses each parameter from 16 bits (2 bytes) down to ~4 bits (~0.5–0.6 bytes), shrinking weight memory by roughly 3x–4x.",
+        "GGUF files run directly from your SSD without loading into VRAM.",
+        "4-bit models do not use a KV cache."
+      ],
+      correctAnswer: 1,
+      explanation: "Lowering weight precision from 16-bit to 4-bit cuts the memory footprint roughly 3x–4x, bringing a 32B model down to ~18–20GB while leaving a few GB for KV cache."
+    },
+    {
+      question: "What is the key difference between Hugging Face and Ollama when sourcing local models?",
+      options: [
+        "Hugging Face is an inference engine, while Ollama only hosts research papers.",
+        "Hugging Face is the primary repository hub for official weights, model cards, and community quants; Ollama is a runner and curated registry that packages GGUF weights and defaults for one-command execution.",
+        "Ollama only hosts closed-weight models like Claude and GPT.",
+        "Models on Hugging Face cannot be run offline."
+      ],
+      correctAnswer: 1,
+      explanation: "Hugging Face is where official labs publish weights and model cards first; Ollama packages popular models (wrapping llama.cpp) for quick one-command local execution."
+    }
+  ]}
+/>
