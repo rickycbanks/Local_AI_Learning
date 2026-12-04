@@ -4,7 +4,8 @@ An interactive, GitHub Pages-ready Next.js learning path focused on modern (2025
 
 ## Features
 
-- **12 Structured MDX Modules** (`Core`, `Applied`, and `Advanced`) with reading time estimates, competency tags, and learning outcomes.
+- **14 Structured MDX Modules** (`Core`, `Applied`, and `Advanced`)—starting with an Introduction for cloud-AI users and Basic Concepts—with reading time estimates, competency tags, and learning outcomes.
+- **Interactive Glossary Tooltips** on glossary terms across module lessons, plus a dedicated A–Z **Glossary** (`/glossary`).
 - **Interactive VRAM &amp; Speed Estimator** (`VRAMCalculator`) with model and hardware presets for dense and MoE models.
 - **Local Inference Stack Matrix** (`InferenceStackReference`) comparing `llama.cpp / Ollama`, `vLLM`, `SGLang`, and `MLX`.
 - **Hands-on Drills &amp; Knowledge Checks**: multi-step `DecisionDrill` scenarios, `CommandChallenge` CLI drills, `Quiz` checks, and an open-ended `PracticeSandbox`.

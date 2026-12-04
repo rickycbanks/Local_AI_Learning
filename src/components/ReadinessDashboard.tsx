@@ -79,6 +79,10 @@ export default function ReadinessDashboard({ modules }: ReadinessDashboardProps)
     state.drillResults,
   ).sort((left, right) => right.overall - left.overall);
 
+  const completedModulesCount = modules.filter((mod) =>
+    completedModuleSet.has(mod.slug),
+  ).length;
+
   const nextModule =
     modules.find((mod) => !completedModuleSet.has(mod.slug)) ?? modules[0];
 
@@ -100,7 +104,7 @@ export default function ReadinessDashboard({ modules }: ReadinessDashboardProps)
           <div className="rounded-2xl bg-zinc-50 px-5 py-4 dark:bg-black">
             <p className="text-sm text-zinc-500">Completed modules</p>
             <p className="text-3xl font-bold text-zinc-950 dark:text-zinc-50">
-              {state.completedModules.length}
+              {completedModulesCount}
               <span className="text-base font-medium text-zinc-500">
                 {" "}
                 / {modules.length}

@@ -6,6 +6,35 @@ import type { Competency } from "@/lib/course-schema";
 const storageKey = "local-ai-learning-progress";
 const updateEvent = "local-ai-learning-progress-updated";
 
+const legacySlugMap: Record<string, string> = {
+  "01-open-weight-landscape": "03-open-weight-landscape",
+  "02-modern-architectures": "04-modern-architectures",
+  "03-hardware-vram-bandwidth": "05-hardware-vram-bandwidth",
+  "04-quantization-formats": "06-quantization-formats",
+  "05-local-inference-engines": "07-local-inference-engines",
+  "06-context-kv-cache-performance": "08-context-kv-cache-performance",
+  "07-reasoning-and-multimodal": "09-reasoning-and-multimodal",
+  "08-structured-outputs-tools-mcp": "10-structured-outputs-tools-mcp",
+  "09-local-rag-and-embeddings": "11-local-rag-and-embeddings",
+  "10-fine-tuning-lora-post-training": "12-fine-tuning-lora-post-training",
+  "11-evaluation-benchmarking": "13-evaluation-benchmarking",
+  "12-production-serving-security-capstone": "14-production-serving-security-capstone",
+};
+
+function normalizeCompletedSlugs(slugs: unknown): string[] {
+  if (!Array.isArray(slugs)) {
+    return [];
+  }
+
+  return Array.from(
+    new Set(
+      slugs
+        .filter((value): value is string => typeof value === "string")
+        .map((slug) => legacySlugMap[slug] ?? slug),
+    ),
+  );
+}
+
 export interface DrillAttemptRecord {
   title: string;
   score: number;
@@ -42,9 +71,7 @@ export function readLearningProgress(): LearningProgressState {
   try {
     const parsed = JSON.parse(rawValue) as Partial<LearningProgressState>;
     return {
-      completedModules: Array.isArray(parsed.completedModules)
-        ? parsed.completedModules.filter((value): value is string => typeof value === "string")
-        : [],
+      completedModules: normalizeCompletedSlugs(parsed.completedModules),
       drillResults:
         parsed.drillResults && typeof parsed.drillResults === "object"
           ? parsed.drillResults

@@ -1,0 +1,120 @@
+---
+title: Introduction — Open-Weight vs. Closed-Weight Models
+description: Bridge your mental model from cloud platforms like Claude, Google Gemini, and OpenAI to running open-weight models on your own hardware.
+level: Core
+estimated_minutes: 12
+competencies:
+  - open-weights
+practice:
+  - decision-drill
+  - quiz
+practice_focus:
+  - Contrast closed-weight cloud platforms (Claude, Gemini, ChatGPT) with downloadable open-weight models.
+  - Identify which workloads belong locally, which still belong on frontier cloud APIs, and how hybrid workflows combine both.
+outcomes:
+  - Explain what separates closed-weight APIs, open-weight models, and full open-source releases.
+  - Recognize the operational responsibilities you inherit when moving from hosted chat apps to local inference.
+  - Choose cleanly between local open-weight, cloud closed-weight, and hybrid setups for a given task.
+---
+
+# Module 1: Introduction — Open-Weight vs. Closed-Weight Models
+
+If you have been using **Claude (Anthropic)**, **Gemini (Google)**, or **ChatGPT (OpenAI)**, you already know what modern large language models can do. What feels unfamiliar at first about local AI is not how to prompt a model—it is everything sitting *underneath* the chat box that a cloud provider used to hide from you.
+
+This module bridges that gap so you can step into local open-weight AI with the right mental model from day one.
+
+## Coming from Claude, Gemini, or OpenAI
+
+When you send a message to a cloud AI platform, you are talking to a **closed-weight model** wrapped inside a managed product:
+
+- **The weights stay on the lab's servers.** You can send prompts and receive completions, but you can never download the underlying neural network files or run them yourself.
+- **The product layer is bundled in.** Cloud web apps and APIs quietly add hidden system prompts, safety classifiers, web search, code sandboxes, routing between model sizes, and automatic updates.
+- **Compute is invisible.** You pay a subscription or per-token API bill, and the provider worries about GPU clusters, memory limits, and throughput.
+
+With an **open-weight model**, a research lab trains the neural network and publishes the resulting parameter files (the "weights") so *anyone* can download and execute them on a laptop, desktop GPU, or private server.
+
+> **Important nuance:** "Open-weight" means the trained weights are downloadable under a specific license. It does **not** automatically mean full "open-source" (where training datasets, curation pipelines, and training code are also released). We will unpack licensing details in Module 3.
+
+## Closed-weight cloud vs. open-weight local at a glance
+
+| Dimension | Closed-Weight Cloud (Claude, Gemini, OpenAI) | Open-Weight Local (Qwen, Llama, Gemma, DeepSeek, Mistral) |
+| :--- | :--- | :--- |
+| **Where weights live** | Vendor's private data centers only | Downloaded directly onto your machine or private server |
+| **Data privacy &amp; residency** | Prompts leave your network (subject to vendor terms/DPA) | Zero external network calls; works completely air-gapped or offline |
+| **Cost model** | Monthly seat or per-token API billing | Upfront hardware + electricity; zero marginal cost per token |
+| **Version stability** | Models can be silently updated or deprecated over time | Pinned forever—a downloaded file behaves identically next year |
+| **Customization** | Prompting, few-shot, or vendor-hosted fine-tuning | Full control over system prompt, decoding constraints, and LoRA fine-tuning |
+| **Peak capability** | Frontier-scale models spanning massive GPU clusters | Strong 8B–120B+ models; best quality scales with your local VRAM/RAM |
+| **Operational ownership** | Managed by the vendor | Managed by you (runtime, quantization, context limits, guardrails) |
+
+## What changes in your mental model
+
+Moving from cloud platforms to local open-weight models shifts your role from **API consumer** to **runtime operator**. On Claude or ChatGPT, you pick a model name from a dropdown and start typing. Locally, four pieces work together:
+
+1. **The weights:** The trained model files you download (e.g., Qwen, Gemma, Llama, DeepSeek).
+2. **The precision / quantization:** How tightly those weights are compressed so they fit in your GPU or system memory.
+3. **The inference engine:** The local software (such as Ollama, `llama.cpp`, `vLLM`, or `MLX`) that loads the weights and generates text.
+4. **Your hardware budget:** How much memory (VRAM or unified memory) and memory bandwidth your machine has.
+
+None of these are mysterious once you see how they connect—and Module 2 introduces each of those building blocks in plain language before we tour specific model families.
+
+## When local wins vs. when cloud still wins
+
+A common beginner mistake is treating local AI as an all-or-nothing replacement for cloud models. Experienced engineers almost always run a **hybrid setup**:
+
+- **Use local open-weight models when:**
+  - Data cannot leave your laptop or corporate network (private codebases, PII, legal/medical docs, offline travel).
+  - You run high-volume loops—batch document extraction, local coding autocomplete, embeddings, or autonomous agent retries—where API bills add up fast.
+  - You need strict reproducibility (exact pinned weights and deterministic formatting) or custom fine-tuning.
+- **Keep cloud closed-weight models when:**
+  - You hit a rare, hardest-in-class reasoning or multi-file architecture problem that exceeds what fits in your local VRAM.
+  - You have spiky bursts of traffic and zero desire to maintain GPU infrastructure.
+
+<DecisionDrill drillId="cloud-vs-local-decision" />
+
+## Quick rubric: Framing the cloud vs. local trade-off
+
+- **Weak:** "Local models are free, so I'll replace every cloud model with whatever fits on my laptop."
+- **Acceptable:** "I use local models for privacy and cloud models when I need smarter answers."
+- **Strong:** "I route private, repeatable, and high-volume tasks to pinned local open-weight models sized to my hardware, and escalate rare frontier-complexity tasks to closed-weight cloud APIs."
+
+<Quiz
+  quizId="quiz-introduction"
+  title="Open-Weight vs. Closed-Weight Check"
+  competencies={["open-weights"]}
+  questions={[
+    {
+      question: "What fundamentally distinguishes an open-weight model from a closed-weight platform like Claude, Gemini, or ChatGPT?",
+      options: [
+        "Open-weight models always publish their entire private training dataset.",
+        "Open-weight models publish downloadable trained parameter files you can run on your own hardware.",
+        "Open-weight models require a monthly per-token cloud subscription.",
+        "Closed-weight models cannot follow system prompts."
+      ],
+      correctAnswer: 1,
+      explanation: "Open-weight means the trained model parameters are downloadable and runnable locally under a license, even when training data and recipes remain private."
+    },
+    {
+      question: "Which hidden convenience of cloud AI apps do you take ownership of when running an open-weight model locally?",
+      options: [
+        "The model's English grammar.",
+        "The runtime engine, system prompt, context limits, updates, and safety guardrails.",
+        "Writing a brand-new transformer architecture from scratch.",
+        "Purchasing an NVIDIA cluster for every single prompt."
+      ],
+      correctAnswer: 1,
+      explanation: "Cloud products wrap closed weights in orchestration, hidden system prompts, guardrails, and managed upgrades; locally, you control and maintain those layers."
+    },
+    {
+      question: "Why do most practical engineering teams adopt a hybrid local + cloud workflow?",
+      options: [
+        "Because local models cannot process text without an internet connection.",
+        "Because local open-weight models excel at private, high-volume, reproducible work while frontier cloud APIs cover occasional tasks beyond local hardware limits.",
+        "Because cloud APIs prohibit running open-weight models on laptops.",
+        "Because open-weight models only support image generation."
+      ],
+      correctAnswer: 1,
+      explanation: "Combining local open-weight models for privacy and zero-marginal-cost loops with cloud frontier APIs for rare heavy lifts gives you the best of both worlds."
+    }
+  ]}
+/>
